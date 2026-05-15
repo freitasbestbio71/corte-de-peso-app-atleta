@@ -1,0 +1,23 @@
+{
+  "name": "corte-de-peso-pwa",
+  "version": "1.0.0",
+  "description": "PWA para acompanhamento de corte de peso de atletas",
+  "main": "main.js",
+  "scripts": {
+    "start": "node server.js",
+    "electron": "electron main.js",
+    "dev": "node server.js"
+  },
+  "devDependencies": {
+    "electron": "^28.0.0"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.105.4",
+    "chart.js": "^4.5.1",
+    "cors": "^2.8.6",
+    "express": "^4.22.2",
+    "node-cron": "^3.0.3",
+    "sql.js": "^1.14.1",
+    "web-push": "^3.6.7"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Corte de Peso",
+  "short_name": "Corte de Peso",
+  "description": "Controle de peso para atletas",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#4CAF50",
+  "icons": [
+    {
+      "src": "/public/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

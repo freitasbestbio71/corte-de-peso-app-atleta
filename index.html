@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Corte de Peso</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#4CAF50">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <script src="/lib/supabase.js"></script>
+  <script src="/lib/chart.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0a;
+      --surface: #161616;
+      --surface2: #1e1e1e;
+      --green: #4CAF50;
+      --green-dk: #388E3C;
+      --text: #f0f0f0;
+      --muted: #777;
+      --border: #2a2a2a;
+      --red: #f44336;
+    }
+
+    html, body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .view { display: none; width: 100%; max-width: 420px; flex-direction: column; align-items: center; }
+    .view.active { display: flex; }
+    #main-view { max-width: 560px; }
+
+    .logo-wrap { margin-bottom: 20px; }
+    .logo-wrap img { width: 90px; height: 90px; object-fit: contain; display: block; }
+    .logo-text {
+      width: 90px; height: 90px; border-radius: 50%;
+      background: var(--green); display: flex; align-items: center;
+      justify-content: center; font-size: 30px; font-weight: 800; color: #fff;
+    }
+
+    h1 { font-size: 26px; font-weight: 700; color: var(--green); letter-spacing: -0.5px; }
+    h2 { font-size: 15px; color: var(--muted); margin-top: 4px; margin-bottom: 20px; font-weight: 400; }
+    h3 { font-size: 13px; color: var(--muted); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .lang-row { display: flex; gap: 8px; margin-bottom: 20px; }
+    .lang-btn {
+      padding: 5px 14px; border-radius: 20px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted); cursor: pointer; font-size: 13px;
+      transition: all .15s;
+    }
+    .lang-btn.on { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
+
+    .field { width: 100%; margin-bottom: 14px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+    input[type=email], input[type=password], input[type=number] {
+      width: 100%; padding: 13px 15px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 9px; color: var(--text);
+      font-size: 16px; outline: none; transition: border-color .15s;
+    }
+    input:focus { border-color: var(--green); }
+    input::placeholder { color: var(--muted); }
+
+    .btn {
+      width: 100%; padding: 14px; border: none; border-radius: 9px;
+      font-size: 16px; font-weight: 600; cursor: pointer;
+      transition: background .15s, opacity .15s; margin-top: 6px;
+    }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-green:hover:not(:disabled) { background: var(--green-dk); }
+    .btn-ghost { background: transparent; color: var(--green); border: 1px solid var(--green); }
+    .btn-ghost:hover:not(:disabled) { background: rgba(76,175,80,.1); }
+    .btn-sm { width: auto; padding: 8px 18px; font-size: 14px; }
+
+    .link { background: none; border: none; color: var(--green); cursor: pointer; font-size: 14px; text-decoration: underline; margin-top: 14px; }
+
+    .msg {
+      width: 100%; padding: 11px 14px; border-radius: 8px; font-size: 14px;
+      text-align: center; margin-bottom: 14px; display: none;
+    }
+    .msg.err { background: rgba(244,67,54,.1); border: 1px solid var(--red); color: var(--red); }
+    .msg.ok  { background: rgba(76,175,80,.1); border: 1px solid var(--green); color: var(--green); }
+
+    .main-hdr {
+      width: 100%; display: flex; align-items: center;
+      justify-content: space-between; margin-bottom: 20px;
+    }
+    .hdr-left { display: flex; align-items: center; gap: 12px; }
+    .hdr-left img { width: 38px; height: 38px; object-fit: contain; border-radius: 6px; }
+    .hdr-title { font-size: 16px; font-weight: 700; color: var(--green); }
+    .hdr-email { font-size: 12px; color: var(--muted); }
+
+    .card { width: 100%; background: var(--surface); border-radius: 14px; padding: 22px; margin-bottom: 20px; }
+    input.big {
+      font-size: 52px !important; text-align: center; padding: 16px !important;
+      border-radius: 12px !important; font-weight: 700; color: var(--green) !important;
+      letter-spacing: -1px;
+    }
+
+    .history-list { width: 100%; background: var(--surface); border-radius: 14px; overflow: hidden; margin-bottom: 16px; }
+    .hist-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 13px 18px; border-bottom: 1px solid var(--border);
+    }
+    .hist-row:last-child { border-bottom: none; }
+    .hist-date { font-size: 14px; color: var(--muted); }
+    .hist-w { font-size: 19px; font-weight: 700; color: var(--green); }
+    .hist-empty { padding: 20px; text-align: center; color: var(--muted); font-size: 14px; }
+
+    .chart-wrap { width: 100%; background: var(--surface); border-radius: 14px; padding: 16px; }
+    .chart-wrap canvas { max-height: 180px; }
+
+    .spin {
+      width: 22px; height: 22px; border: 3px solid var(--border);
+      border-top-color: var(--green); border-radius: 50%;
+      animation: rot .7s linear infinite; margin: 0 auto;
+    }
+    @keyframes rot { to { transform: rotate(360deg); } }
+
+    /* ── Profile card ───────────────────────── */
+    .prof-top { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+    .prof-photo-wrap { flex-shrink: 0; }
+    .prof-photo { width: 68px; height: 68px; border-radius: 50%; object-fit: cover; border: 2.5px solid var(--green); display: block; }
+    .prof-initials {
+      width: 68px; height: 68px; border-radius: 50%; background: var(--green);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px; font-weight: 800; color: #fff;
+    }
+    .prof-name { font-size: 19px; font-weight: 700; margin-bottom: 3px; line-height: 1.2; }
+    .prof-fight { font-size: 12px; color: var(--muted); }
+    .prof-stats { display: flex; gap: 8px; }
+    .stat-box { flex: 1; background: var(--surface2); border-radius: 10px; padding: 12px 6px; text-align: center; }
+    .stat-val { font-size: 22px; font-weight: 800; line-height: 1; margin-bottom: 4px; }
+    .stat-val.green { color: var(--green); }
+    .stat-val.red { color: var(--red); }
+    .stat-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.3px; line-height: 1.3; }
+
+    @media (max-width: 480px) {
+      input.big { font-size: 38px !important; }
+      h1 { font-size: 22px; }
+      .stat-val { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN VIEW -->
+<div id="login-view" class="view">
+  <div class="logo-wrap">
+    <img src="/public/logo.png" alt="logo" onerror="this.style.display='none';document.getElementById('lg1').style.display='flex'">
+    <div id="lg1" class="logo-text" style="display:none">CP</div>
+  </div>
+  <h1>Corte de Peso</h1>
+  <h2 id="t-subtitle"></h2>
+
+  <div class="lang-row">
+    <button class="lang-btn" onclick="setLang('pt')">&#127463;&#127479; PT</button>
+    <button class="lang-btn" onclick="setLang('en')">&#127482;&#127480; EN</button>
+  </div>
+
+  <div id="login-msg" class="msg"></div>
+
+  <div class="field">
+    <label id="t-email-l"></label>
+    <input type="email" id="login-email" autocomplete="email">
+  </div>
+  <div class="field">
+    <label id="t-pass-l"></label>
+    <input type="password" id="login-pass" autocomplete="current-password">
+  </div>
+  <button class="btn btn-green" id="btn-login" onclick="doLogin()"></button>
+  <button class="link" id="btn-to-reg" onclick="show('register')"></button>
+</div>
+
+<!-- REGISTER VIEW -->
+<div id="register-view" class="view">
+  <div class="logo-wrap">
+    <img src="/public/logo.png" alt="logo" onerror="this.style.display='none';document.getElementById('lg2').style.display='flex'">
+    <div id="lg2" class="logo-text" style="display:none">CP</div>
+  </div>
+  <h1>Corte de Peso</h1>
+  <h2 id="t-reg-subtitle"></h2>
+
+  <div id="reg-msg" class="msg"></div>
+
+  <div class="field">
+    <label id="t-reg-email-l"></label>
+    <input type="email" id="reg-email" autocomplete="email">
+  </div>
+  <div class="field">
+    <label id="t-reg-pass-l"></label>
+    <input type="password" id="reg-pass" autocomplete="new-password">
+  </div>
+  <button class="btn btn-green" id="btn-reg" onclick="doRegister()"></button>
+  <button class="link" id="btn-to-login" onclick="show('login')"></button>
+</div>
+
+<!-- MAIN VIEW -->
+<div id="main-view" class="view">
+  <div class="main-hdr">
+    <div class="hdr-left">
+      <img src="/public/logo.png" alt="logo" onerror="this.style.display='none'">
+      <div>
+        <div class="hdr-title">Corte de Peso</div>
+        <div class="hdr-email" id="user-email"></div>
+      </div>
+    </div>
+    <button class="btn btn-ghost btn-sm" id="btn-logout" onclick="doLogout()"></button>
+  </div>
+
+  <!-- PROFILE CARD -->
+  <div id="profile-card" class="card" style="margin-bottom:20px">
+    <div class="prof-top">
+      <div class="prof-photo-wrap">
+        <img id="p-photo" src="" alt="" class="prof-photo" style="display:none">
+        <div id="p-initials" class="prof-initials">…</div>
+      </div>
+      <div style="flex:1;min-width:0">
+        <div id="p-name" class="prof-name">…</div>
+        <div id="p-fight-date" class="prof-fight"></div>
+      </div>
+    </div>
+    <div class="prof-stats">
+      <div class="stat-box">
+        <div id="p-days" class="stat-val green">--</div>
+        <div id="t-days-label" class="stat-lbl">dias p/ luta</div>
+      </div>
+      <div class="stat-box">
+        <div id="p-diff" class="stat-val red">--</div>
+        <div id="t-diff-label" class="stat-lbl">kg a cortar</div>
+      </div>
+      <div class="stat-box">
+        <div id="p-target" class="stat-val green">--</div>
+        <div id="t-target-label" class="stat-lbl">meta (kg)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="field" style="margin-bottom:14px">
+      <label id="t-weight-label"></label>
+      <input type="number" id="weight-in" class="big" step="0.1" min="10" max="500" placeholder="75.0">
+    </div>
+    <div id="weight-msg" class="msg"></div>
+    <button class="btn btn-green" id="btn-reg-w" onclick="doWeight()"></button>
+  </div>
+
+  <div style="width:100%">
+    <h3 id="t-hist-title"></h3>
+    <div class="history-list" id="hist-list">
+      <div class="hist-row" style="justify-content:center"><div class="spin"></div></div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="wChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+const SB_URL = 'https://ghksjswbmjlbbopyozti.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdoa3Nqc3dibWpsYmJvcHlvenRpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2ODU0MzIsImV4cCI6MjA5NDI2MTQzMn0.xH45SVHMc_IgeRCL-TktI8nJGDwx13AbuzBhVnIlj4Q';
+const sb = supabase.createClient(SB_URL, SB_KEY);
+
+const TR = {
+  pt: {
+    subtitle: 'Controle de peso para atletas',
+    email: 'E-mail', pass: 'Senha', login: 'Entrar', createAcc: 'Criar conta',
+    regSubtitle: 'Criar conta', register: 'Cadastrar', back: '&#8592; Voltar',
+    weightLabel: 'Peso de hoje (kg)', regWeight: 'Registrar peso',
+    histTitle: 'Histórico — Últimos 7 dias', logout: 'Sair',
+    loading: 'Aguarde...', checking: 'Verificando...',
+    fillAll: 'Preencha todos os campos.',
+    passMin: 'Senha deve ter pelo menos 6 caracteres.',
+    notAllowed: 'Este e-mail não está na lista de atletas permitidos.',
+    loginErr: 'E-mail ou senha inválidos.',
+    regOk: 'Conta criada! Verifique seu e-mail para confirmar.',
+    regErr: 'Erro ao criar conta.', wOk: 'Peso registrado!',
+    wErr: 'Erro ao registrar peso.', wInvalid: 'Digite um peso válido.',
+    noHistory: 'Nenhum registro encontrado.',
+    daysLabel: 'dias para a luta',
+    diffLabel: 'kg a cortar',
+    targetLabel: 'meta (kg)',
+  },
+  en: {
+    subtitle: 'Athlete weight control',
+    email: 'Email', pass: 'Password', login: 'Login', createAcc: 'Create account',
+    regSubtitle: 'Create account', register: 'Register', back: '&#8592; Back',
+    weightLabel: "Today's weight (kg)", regWeight: 'Register weight',
+    histTitle: 'History — Last 7 days', logout: 'Logout',
+    loading: 'Please wait...', checking: 'Checking...',
+    fillAll: 'Please fill all fields.',
+    passMin: 'Password must be at least 6 characters.',
+    notAllowed: 'This email is not on the allowed athletes list.',
+    loginErr: 'Invalid email or password.',
+    regOk: 'Account created! Check your email to confirm.',
+    regErr: 'Error creating account.', wOk: 'Weight registered!',
+    wErr: 'Error registering weight.', wInvalid: 'Enter a valid weight.',
+    noHistory: 'No records found.',
+    daysLabel: 'days to fight',
+    diffLabel: 'kg to cut',
+    targetLabel: 'goal (kg)',
+  }
+};
+
+let lang = localStorage.getItem('lang') || 'pt';
+let user = null;
+let chart = null;
+let athleteProfile = null;
+
+function setLang(l) {
+  lang = l;
+  localStorage.setItem('lang', l);
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    b.classList.toggle('on',
+      (l === 'pt' && b.textContent.includes('PT')) ||
+      (l === 'en' && b.textContent.includes('EN'))
+    );
+  });
+  applyTR();
+}
+
+function tr(k) { return TR[lang][k] || TR.pt[k]; }
+
+function applyTR() {
+  const set = (id, val) => { const el = document.getElementById(id); if (el) el.innerHTML = val; };
+  set('t-subtitle', tr('subtitle'));
+  set('t-email-l', tr('email'));
+  set('t-pass-l', tr('pass'));
+  set('btn-login', tr('login'));
+  set('btn-to-reg', tr('createAcc'));
+  set('t-reg-subtitle', tr('regSubtitle'));
+  set('t-reg-email-l', tr('email'));
+  set('t-reg-pass-l', tr('pass'));
+  set('btn-reg', tr('register'));
+  set('btn-to-login', tr('back'));
+  set('t-weight-label', tr('weightLabel'));
+  set('btn-reg-w', tr('regWeight'));
+  set('t-hist-title', tr('histTitle'));
+  set('btn-logout', tr('logout'));
+  updateProfileLabels();
+}
+
+function updateProfileLabels() {
+  const el = id => document.getElementById(id);
+  if (el('t-days-label'))   el('t-days-label').textContent   = tr('daysLabel');
+  if (el('t-diff-label'))   el('t-diff-label').textContent   = tr('diffLabel');
+  if (el('t-target-label')) el('t-target-label').textContent = tr('targetLabel');
+}
+
+function show(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.getElementById(v + '-view').classList.add('active');
+  document.querySelectorAll('.msg').forEach(m => { m.style.display = 'none'; m.textContent = ''; });
+}
+
+function msg(id, text, type) {
+  const el = document.getElementById(id);
+  el.innerHTML = text; el.className = 'msg ' + type; el.style.display = 'block';
+}
+
+async function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  if (!email || !pass) { msg('login-msg', tr('fillAll'), 'err'); return; }
+  const btn = document.getElementById('btn-login');
+  btn.disabled = true; btn.textContent = tr('loading');
+  const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+  btn.disabled = false; btn.textContent = tr('login');
+  if (error) { msg('login-msg', tr('loginErr'), 'err'); return; }
+  user = data.user;
+  await loadMain();
+}
+
+async function doRegister() {
+  const email = document.getElementById('reg-email').value.trim();
+  const pass  = document.getElementById('reg-pass').value;
+  if (!email || !pass) { msg('reg-msg', tr('fillAll'), 'err'); return; }
+  if (pass.length < 6) { msg('reg-msg', tr('passMin'), 'err'); return; }
+  const btn = document.getElementById('btn-reg');
+  btn.disabled = true; btn.textContent = tr('checking');
+  const { data: allowed, error: chkErr } = await sb
+    .from('allowed_athletes').select('email').eq('email', email).maybeSingle();
+  if (chkErr || !allowed) {
+    btn.disabled = false; btn.textContent = tr('register');
+    msg('reg-msg', tr('notAllowed'), 'err'); return;
+  }
+  btn.textContent = tr('loading');
+  const { error } = await sb.auth.signUp({ email, password: pass });
+  btn.disabled = false; btn.textContent = tr('register');
+  if (error) { msg('reg-msg', error.message || tr('regErr'), 'err'); return; }
+  msg('reg-msg', tr('regOk'), 'ok');
+  setTimeout(() => show('login'), 3000);
+}
+
+async function doLogout() {
+  await sb.auth.signOut();
+  user = null; show('login');
+}
+
+async function loadMain() {
+  show('main');
+  document.getElementById('user-email').textContent = user.email;
+  await Promise.all([loadProfile(), loadHistory()]);
+}
+
+async function loadProfile() {
+  // Preenche imediatamente com dados básicos enquanto carrega
+  const initEl  = document.getElementById('p-initials');
+  const photoEl = document.getElementById('p-photo');
+  initEl.textContent    = user.email[0].toUpperCase();
+  initEl.style.display  = 'flex';
+  photoEl.style.display = 'none';
+  document.getElementById('p-name').textContent = user.email;
+
+  // ── Debug: email do usuário logado ──────────────────────────────────────────
+  console.log('[loadProfile] user.email:', user.email);
+  console.log('[loadProfile] user.id:', user.id);
+
+  // Busca perfil na tabela athlete_profiles pelo email
+  const { data: rows, error: profileErr } = await sb
+    .from('athlete_profiles')
+    .select('name, fight_date, target_weight, photo_url, email')
+    .eq('email', user.email)
+    .limit(1);
+
+  console.log('[loadProfile] query result → data:', rows, '| error:', profileErr);
+
+  // Pega o primeiro resultado (limit(1) evita erro de múltiplas linhas)
+  const profile = rows && rows.length > 0 ? rows[0] : null;
+  console.log('[loadProfile] profile usado:', profile);
+
+  athleteProfile = profile;
+
+  if (profileErr) console.error('[loadProfile] Erro na query:', profileErr.code, profileErr.message);
+
+  if (profile) {
+    // ── Nome
+    const displayName = profile.name || user.email;
+    document.getElementById('p-name').textContent = displayName;
+
+    // ── Foto circular
+    if (profile.photo_url) {
+      photoEl.src = profile.photo_url;
+      photoEl.style.display = 'block';
+      initEl.style.display  = 'none';
+      photoEl.onerror = () => {
+        photoEl.style.display = 'none';
+        initEl.style.display  = 'flex';
+        initEl.textContent    = displayName[0].toUpperCase();
+      };
+    } else {
+      initEl.textContent = displayName[0].toUpperCase();
+    }
+
+    // ── Data da luta + dias restantes
+    const daysEl  = document.getElementById('p-days');
+    const fightEl = document.getElementById('p-fight-date');
+    if (profile.fight_date) {
+      const fight  = new Date(profile.fight_date + 'T00:00:00');
+      const today  = new Date(); today.setHours(0, 0, 0, 0);
+      const days   = Math.ceil((fight - today) / 86400000);
+      daysEl.textContent = Math.max(days, 0);
+      daysEl.className   = 'stat-val ' + (days > 0 ? 'green' : 'red');
+      const locale = lang === 'pt' ? 'pt-BR' : 'en-US';
+      fightEl.textContent = fight.toLocaleDateString(locale, { day: '2-digit', month: 'long', year: 'numeric' });
+    } else {
+      daysEl.textContent  = '--';
+      fightEl.textContent = lang === 'pt' ? 'Data da luta não definida' : 'Fight date not set';
+    }
+
+    // ── Meta de peso
+    const target = profile.target_weight ? parseFloat(profile.target_weight) : null;
+    document.getElementById('p-target').textContent = target !== null ? target.toFixed(1) : '--';
+
+    // ── Kg a cortar: peso atual - target_weight
+    const { data: lastW } = await sb
+      .from('weight_logs')
+      .select('weight')
+      .eq('user_id', user.id)
+      .order('logged_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    updateDiff(lastW ? parseFloat(lastW.weight) : null, target);
+  }
+
+  updateProfileLabels();
+}
+
+function updateDiff(currentWeight, target) {
+  const diffEl = document.getElementById('p-diff');
+  if (!diffEl) return;
+  if (currentWeight !== null && target !== null) {
+    const diff = currentWeight - target;
+    diffEl.textContent = diff > 0 ? diff.toFixed(1) : '0.0';
+    diffEl.className   = 'stat-val ' + (diff > 0 ? 'red' : 'green');
+  } else {
+    diffEl.textContent = '--';
+    diffEl.className   = 'stat-val red';
+  }
+}
+
+async function doWeight() {
+  const val = document.getElementById('weight-in').value;
+  const w   = parseFloat(val);
+  if (!val || isNaN(w) || w < 10 || w > 500) { msg('weight-msg', tr('wInvalid'), 'err'); return; }
+  const btn = document.getElementById('btn-reg-w');
+  btn.disabled = true; btn.textContent = tr('loading');
+  const today = new Date().toISOString().split('T')[0];
+  const { data: existing } = await sb.from('weight_logs')
+    .select('id').eq('user_id', user.id).eq('logged_at', today).maybeSingle();
+  let error;
+  if (existing) {
+    ({ error } = await sb.from('weight_logs').update({ weight: w }).eq('id', existing.id));
+  } else {
+    ({ error } = await sb.from('weight_logs').insert({ user_id: user.id, weight: w, logged_at: today }));
+  }
+  btn.disabled = false; btn.textContent = tr('regWeight');
+  if (error) { msg('weight-msg', tr('wErr'), 'err'); return; }
+  msg('weight-msg', tr('wOk'), 'ok');
+  document.getElementById('weight-in').value = '';
+  await loadHistory();
+  if (athleteProfile?.target_weight) {
+    updateDiff(w, parseFloat(athleteProfile.target_weight));
+  }
+  setTimeout(() => { document.getElementById('weight-msg').style.display = 'none'; }, 3000);
+}
+
+async function loadHistory() {
+  const listEl = document.getElementById('hist-list');
+  listEl.innerHTML = '<div class="hist-row" style="justify-content:center"><div class="spin"></div></div>';
+  const from = new Date(); from.setDate(from.getDate() - 7);
+  const fromStr = from.toISOString().split('T')[0];
+  const { data, error } = await sb.from('weight_logs')
+    .select('weight, logged_at').eq('user_id', user.id)
+    .gte('logged_at', fromStr).order('logged_at', { ascending: false });
+  if (error || !data || data.length === 0) {
+    listEl.innerHTML = `<div class="hist-empty">${tr('noHistory')}</div>`;
+    renderChart([]); return;
+  }
+  const locale = lang === 'pt' ? 'pt-BR' : 'en-US';
+  listEl.innerHTML = data.map(r => {
+    const d = new Date(r.logged_at + 'T12:00:00');
+    const label = d.toLocaleDateString(locale, { weekday: 'short', day: '2-digit', month: '2-digit' });
+    return `<div class="hist-row"><span class="hist-date">${label}</span><span class="hist-w">${parseFloat(r.weight).toFixed(1)} kg</span></div>`;
+  }).join('');
+  renderChart([...data].reverse());
+}
+
+function renderChart(rows) {
+  const ctx = document.getElementById('wChart').getContext('2d');
+  if (chart) { chart.destroy(); chart = null; }
+  if (!rows.length) return;
+  const locale = lang === 'pt' ? 'pt-BR' : 'en-US';
+  const labels  = rows.map(r => new Date(r.logged_at + 'T12:00:00').toLocaleDateString(locale, { day:'2-digit', month:'2-digit' }));
+  const weights = rows.map(r => parseFloat(r.weight));
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets: [{ data: weights, borderColor: '#4CAF50', backgroundColor: 'rgba(76,175,80,0.12)', borderWidth: 2.5, pointBackgroundColor: '#4CAF50', pointRadius: 5, fill: true, tension: 0.35 }] },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#666' } }, y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#666' } } } }
+  });
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const v = document.querySelector('.view.active')?.id;
+  if (v === 'login-view') doLogin();
+  else if (v === 'register-view') doRegister();
+  else if (v === 'main-view') doWeight();
+});
+
+async function init() {
+  setLang(lang);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) { user = session.user; await loadMain(); }
+    else show('login');
+  } catch (e) {
+    console.error('Init error:', e);
+    show('login');
+  }
+}
+
+init();
+</script>
+</body>
+</html>
